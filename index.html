@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17372a">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
 <title>My Tractor Business</title>
 <style>
 :root{--green:#17372a;--green2:#28503a;--bg:#f4f6f4;--card:#fff;--muted:#68756d;--line:#e1e7e2;--red:#b42318}
@@ -32,19 +34,69 @@ button.secondary,.smallbtn{border:1px solid #cbd6ce;background:#fff;color:var(--
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}td:last-child,th:last-child{text-align:right}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}
 .note{font-size:12px;color:var(--muted);line-height:1.5}
+[hidden]{display:none!important}
+.record-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.record-bar .actions{margin:0}
+.record-bar .actions button{flex:auto}
+.notice{padding:10px 13px;border-radius:9px;background:#e8f1eb;color:var(--green);overflow-wrap:anywhere}
+.notice.error{background:#fbece8;color:var(--red)}
+button:not(:disabled){cursor:pointer}
+button:disabled{opacity:.55}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #367959;outline-offset:2px}
 @media(min-width:600px){.wrap{padding-left:20px;padding-right:20px}.summary{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
  <div class="brand"><div><small>TRACTOR BUSINESS MANAGEMENT</small><h1>My Tractor</h1><div class="white-muted">Your work. Your earnings. Your profit.</div></div><div class="tractor">🚜</div></div>
- <div class="summary">
+ <div class="summary" id="summary" hidden>
   <div class="tile"><small>Weekly income</small><strong id="headIncome">KSh 0</strong></div>
   <div class="tile"><small>Weekly expenses</small><strong id="headExpenses">KSh 0</strong></div>
   <div class="tile wide"><small>WEEKLY NET PROFIT</small><strong id="headProfit">KSh 0</strong><div class="white-muted" id="headCount">0 deliveries · 0 tonnes supplied</div></div>
  </div>
 </div></header>
 <main class="wrap">
+<p id="status" class="notice" role="status">Opening the online record book…</p>
+<button class="secondary" id="retry" type="button" hidden>Try again</button>
+<section id="account" class="card" hidden>
+ <h2 id="accountTitle">Sign in to your record book</h2>
+ <p class="muted" id="accountDescription">Sign in to save deliveries online. You can create a view-only link for others once you’re signed in.</p>
+ <form id="authForm">
+  <div id="emailField"><label for="email">Email</label><input type="email" id="email" autocomplete="email" required></div>
+  <div id="passwordField"><label for="password">Password</label><input type="password" id="password" autocomplete="current-password" required></div>
+  <button class="primary" id="authSubmit">Sign in</button>
+ </form>
+ <div class="actions" id="authActions">
+  <button class="secondary" id="showSignup" type="button">Create an account</button>
+  <button class="secondary" id="showRecovery" type="button">Forgot password</button>
+  <button class="secondary" id="showLogin" type="button" hidden>Back to sign in</button>
+ </div>
+</section>
+<div id="recordBook" hidden>
+<section class="card record-bar" aria-label="Record book access">
+ <div><h3 id="bookTitle">Your online record book</h3><span class="muted" id="bookDescription"></span></div>
+ <div class="actions">
+  <button class="secondary" id="refreshRecords" type="button">Refresh</button>
+  <button class="secondary" id="signOut" type="button">Sign out</button>
+ </div>
+</section>
+<section class="card" id="sharing" hidden>
+ <h3>Share the record book</h3>
+ <p class="note">Anyone with the link can see delivery history, income, expenses, and profit. Only you can add or delete records.</p>
+ <button class="secondary" id="createLink" type="button">Create view-only link</button>
+ <div id="linkDetails" hidden>
+  <label for="shareLink">View-only link</label><input id="shareLink" readonly>
+  <div class="actions">
+   <button class="secondary" id="copyLink" type="button">Copy link</button>
+   <button class="secondary" id="disableLink" type="button">Disable link</button>
+  </div>
+ </div>
+</section>
+<section class="card" id="legacyImport" hidden>
+ <h3>Move records from this browser</h3>
+ <p class="note" id="importDescription"></p>
+ <button class="secondary" id="importRecords" type="button">Import browser records</button>
+</section>
 <nav>
  <button class="active" data-page="dashboard">⌂<br>Home</button>
  <button data-page="add">＋<br>Add</button>
@@ -54,7 +106,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 <section id="dashboard" class="page">
  <h2>Financial dashboard</h2>
  <div class="card">
-  <label for="weekPicker">Select a week (any date in the week)</label><input type="date" id="weekPicker">
+  <label for="weekPicker">Select a week (any date in the week)</label><input type="date" id="weekPicker" required>
   <p class="muted" id="weekRange"></p>
   <div class="grid2">
    <div class="mini">Transport earnings<b id="dashIncome">KSh 0</b></div>
@@ -73,21 +125,21 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
   <div class="row"><span>Total expenses</span><b id="allExpenses">KSh 0</b></div>
   <div class="row"><b>Overall profit</b><b id="allProfit">KSh 0</b></div>
  </div>
- <button class="primary" onclick="showPage('add')">＋ Record a delivery</button>
+ <button class="primary" id="openAdd">＋ Record a delivery</button>
 </section>
 <section id="add" class="page" hidden>
  <h2>Record a delivery</h2><p class="muted">Enter delivery details. Earnings, workers' payments and profit calculate automatically.</p>
- <div class="card">
-  <label for="deliveryDate">Delivery date</label><input type="date" id="deliveryDate">
+ <form class="card" id="deliveryForm">
+  <label for="deliveryDate">Delivery date</label><input type="date" id="deliveryDate" required>
   <label for="zone">Transport zone</label><select id="zone"></select>
-  <label for="tonnes">Tonnes supplied</label><input type="number" id="tonnes" min="0.01" step="any" value="1" placeholder="Enter tonnes">
+  <label for="tonnes">Tonnes supplied</label><input type="number" id="tonnes" min="0.01" max="1000000" step="any" value="1" placeholder="Enter tonnes" required>
   <div class="card" style="background:#f4f6f4;margin:14px 0">
    <h3>Transport earnings</h3><div class="row"><span>New transport rate</span><b id="rateDisplay">KSh 703 / tonne</b></div>
    <div class="row"><span>Total earnings</span><b id="incomeDisplay">KSh 703</b></div>
   </div>
   <h3>Expenses</h3>
   <label for="workerRate">Workers' payment per tonne (KSh)</label><input type="number" id="workerRate" min="0" value="160" readonly><p class="note" id="workerRule">Automatically set by delivery tonnage.</p>
-  <label for="dieselCost">Diesel per delivery (KSh)</label><input type="number" id="dieselCost" min="0" value="2240">
+  <label for="dieselCost">Diesel per delivery (KSh)</label><input type="number" id="dieselCost" min="0" max="1000000000" step="any" value="2240" required>
   <p class="note">Diesel is charged once for each delivery, regardless of zone or tonnage.</p>
   <div class="card" style="background:#f4f6f4;margin:14px 0">
    <h3>Automatic profit calculation</h3>
@@ -98,11 +150,21 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
    <div class="row"><b>NET PROFIT</b><b class="bigprofit negative" id="calcProfit">KSh -1,697</b></div>
   </div>
   <button class="primary" id="saveDelivery">Save delivery</button>
- </div>
+ </form>
 </section>
 <section id="history" class="page" hidden>
  <h2>Delivery history</h2><p class="muted">All saved deliveries, newest first.</p>
  <div id="historyList"></div>
+ <template id="entryTemplate">
+  <article class="entry"><div class="entryhead"><span data-record="date"></span><span class="pill" data-record="zone"></span></div>
+   <div class="row"><span>Tonnes supplied</span><b data-record="tonnes"></b></div>
+   <div class="row"><span>Transport income</span><b data-record="income"></b></div>
+   <div class="row"><span>Workers</span><b data-record="workers"></b></div>
+   <div class="row"><span>Diesel</span><b data-record="fuel"></b></div>
+   <hr class="rule"><div class="row"><b>Net profit</b><b data-record="profit"></b></div>
+   <button class="smallbtn" type="button" hidden>Delete record</button>
+  </article>
+ </template>
  <div class="card"><button class="secondary" style="width:100%" id="exportCsv">↓ Export records to CSV (Excel)</button>
  <p class="note">Keep an exported copy as a backup of your records.</p></div>
 </section>
@@ -111,71 +173,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
  <div class="card"><table><thead><tr><th>Zone</th><th>Distance</th><th>Rate/tonne</th></tr></thead><tbody id="rateRows"></tbody></table>
  <hr class="rule"><h3>Business expenses</h3><div class="row"><span>Workers below 6 tonnes</span><b>KSh 0</b></div><div class="row"><span>Workers 6–9.9 tonnes</span><b>KSh 160 / tonne</b></div><div class="row"><span>Workers 10 tonnes and above</span><b>KSh 190 / tonne</b></div><div class="row"><span>Diesel per delivery</span><b>KSh 2,240</b></div></div>
 </section>
-<p class="note">Records are saved in this browser on this device. Use Export CSV regularly to keep a separate backup. Clearing browser data may erase saved records.</p>
+<p class="note">Records are stored online. Use Export CSV to keep a separate copy.</p>
+</div>
 </main>
-<script>
-const RATES=[
- {z:"A",d:"0.1–4 km",r:703},{z:"B",d:"4.1–8 km",r:818},{z:"C",d:"8.1–12 km",r:934},
- {z:"D",d:"12.1–16 km",r:1052},{z:"E",d:"16.1–20 km",r:1170},{z:"F",d:"20.1–24 km",r:1285},
- {z:"G",d:"24.1–28 km",r:1401},{z:"H",d:"28.1–32 km",r:1516},{z:"I",d:"32.1–36 km",r:1632},
- {z:"J",d:"36.1–40 km",r:1747},{z:"K",d:"Above 40 km",r:1747}
-];
-const $=id=>document.getElementById(id), fmt=n=>"KSh "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});
-let entries=[];try{entries=JSON.parse(localStorage.getItem("myTractorRecordsV1")||"[]")}catch(e){entries=[]}
-function workerRateForTonnes(n){return n<6?0:(n<10?160:190)}
-function applyWorkerRule(e){
- let n=Math.max(0,Number(e.tonnes)||0),r=workerRateForTonnes(n);
- e.workers=n*r;e.expense=e.workers+(Number(e.fuel)||0);
- e.profit=(Number(e.income)||0)-e.expense;e.workerRate=r;return e;
-}
-entries=entries.map(applyWorkerRule);
-function persist(){try{localStorage.setItem("myTractorRecordsV1",JSON.stringify(entries))}catch(e){alert("Could not save in browser storage. Please export your records as a backup.")}}
-function showPage(p){document.querySelectorAll(".page").forEach(x=>x.hidden=x.id!==p);document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===p));if(p==="history")renderHistory();if(p==="dashboard")renderDashboard();window.scrollTo(0,0)}
-document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
-function dateISO(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
-function weekBounds(value){let d=new Date(value+"T12:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));let e=new Date(d);e.setDate(e.getDate()+6);return [dateISO(d),dateISO(e),d,e]}
-function inWeek(e,a,b){return e.date>=a&&e.date<=b}
-function total(list,key){return list.reduce((s,e)=>s+(Number(e[key])||0),0)}
-function renderDashboard(){
- let [a,b,sd,ed]=weekBounds($("weekPicker").value);let list=entries.filter(e=>inWeek(e,a,b));
- $("weekRange").textContent="Monday to Sunday: "+sd.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+" – "+ed.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
- let inc=total(list,"income"),exp=total(list,"expense"),pro=total(list,"profit"),ton=total(list,"tonnes"),workers=total(list,"workers"),fuel=total(list,"fuel");
- $("headIncome").textContent=fmt(inc);$("headExpenses").textContent=fmt(exp);$("headProfit").textContent=fmt(pro);$("headCount").textContent=list.length+" deliveries · "+ton+" tonnes supplied";
- $("dashIncome").textContent=fmt(inc);$("dashWorkers").textContent=fmt(workers);$("dashFuel").textContent=fmt(fuel);$("dashExpenses").textContent=fmt(exp);$("dashCount").textContent=list.length;$("dashTonnes").textContent=ton;$("dashProfit").textContent=fmt(pro);$("dashProfit").className="bigprofit "+(pro>=0?"positive":"negative");
- let ai=total(entries,"income"),ae=total(entries,"expense");$("allIncome").textContent=fmt(ai);$("allExpenses").textContent=fmt(ae);$("allProfit").textContent=fmt(ai-ae);
-}
-function calculations(){
- let z=$("zone").value,rate=RATES.find(x=>x.z===z).r,n=Math.max(0,Number($("tonnes").value)||0),workerRate=workerRateForTonnes(n),w=n*workerRate,f=Math.max(0,Number($("dieselCost").value)||0),i=n*rate,e=w+f,p=i-e;
- $("workerRate").value=workerRate;
- $("workerRule").textContent=workerRate===0?"Below 6 tonnes: workers are not paid.":workerRate===160?"6 to 9.9 tonnes: KSh 160 per tonne.":"10 tonnes and above: KSh 190 per tonne.";
- $("rateDisplay").textContent=fmt(rate)+" / tonne";$("incomeDisplay").textContent=fmt(i);$("calcIncome").textContent=fmt(i);$("calcWorkers").textContent=fmt(w);$("calcFuel").textContent=fmt(f);$("calcExpenses").textContent=fmt(e);$("calcProfit").textContent=fmt(p);$("calcProfit").className="bigprofit "+(p>=0?"positive":"negative");
- return {rate,tonnes:n,workerRate,workers:w,fuel:f,income:i,expense:e,profit:p};
-}
-function renderHistory(){
- let list=[...entries].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id),box=$("historyList");
- if(!list.length){box.innerHTML='<div class="card empty">No deliveries recorded yet.<br><br>Add your first delivery to begin.</div>';return}
- box.innerHTML=list.map(e=>`<div class="entry"><div class="entryhead"><span>${e.date}</span><span class="pill">Zone ${e.zone}</span></div>
- <div class="row"><span>Tonnes supplied</span><b>${e.tonnes}</b></div><div class="row"><span>Transport income</span><b>${fmt(e.income)}</b></div>
- <div class="row"><span>Workers</span><b>${fmt(e.workers)}</b></div><div class="row"><span>Diesel</span><b>${fmt(e.fuel)}</b></div>
- <hr class="rule"><div class="row"><b>Net profit</b><b class="${e.profit>=0?'positive':'negative'}">${fmt(e.profit)}</b></div>
- <button class="smallbtn" onclick="deleteEntry(${e.id})">Delete record</button></div>`).join("");
-}
-function deleteEntry(id){if(confirm("Delete this delivery record?")){entries=entries.filter(x=>x.id!==id);persist();renderHistory();renderDashboard()}}
-function exportCSV(){
- let rows=[["Date","Zone","Tonnes","Rate per tonne","Transport income","Workers payment","Diesel expense","Total expenses","Profit"],...entries.map(e=>[e.date,e.zone,e.tonnes,e.rate,e.income,e.workers,e.fuel,e.expense,e.profit])];
- let csv=rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\r\n");
- let blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="my-tractor-business-records.csv";a.click();URL.revokeObjectURL(url);
-}
-RATES.forEach(r=>{$("zone").add(new Option("Zone "+r.z+" · "+r.d,r.z));$("rateRows").insertAdjacentHTML("beforeend",`<tr><td><b>${r.z}</b></td><td>${r.d}</td><td>${fmt(r.r)}</td></tr>`)});
-$("zone").value="A";["zone","tonnes","dieselCost"].forEach(id=>$(id).addEventListener("input",calculations));
-$("saveDelivery").addEventListener("click",()=>{
- let date=$("deliveryDate").value,c=calculations();if(!date||c.tonnes<=0||Number($("workerRate").value)<0||Number($("dieselCost").value)<0){alert("Please enter a valid date, tonnes and expense amounts.");return}
- entries.push({id:Date.now(),date,zone:$("zone").value,...c});persist();$("weekPicker").value=date;renderDashboard();showPage("history");alert("Delivery saved.");
-});
-$("weekPicker").addEventListener("change",renderDashboard);
-$("prevWeek").addEventListener("click",()=>{let d=new Date($("weekPicker").value+"T12:00:00");d.setDate(d.getDate()-7);$("weekPicker").value=dateISO(d);renderDashboard()});
-$("nextWeek").addEventListener("click",()=>{let d=new Date($("weekPicker").value+"T12:00:00");d.setDate(d.getDate()+7);$("weekPicker").value=dateISO(d);renderDashboard()});
-$("exportCsv").addEventListener("click",exportCSV);
-let today=dateISO(new Date());$("deliveryDate").value=today;$("weekPicker").value=today;calculations();renderDashboard();
-</script>
+<script type="module" src="/app.js"></script>
 </body></html>

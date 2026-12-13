@@ -1,0 +1,17 @@
+{
+  "name": "my-tractor-business",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild src/app.js --bundle --format=esm --outfile=dist/app.js && cp index.html dist/"
+  },
+  "dependencies": {
+    "@netlify/database": "^2.0.4",
+    "@netlify/identity": "^2.0.1",
+    "drizzle-orm": "^1.0.0-beta.22"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^1.0.0-beta.22",
+    "esbuild": "^0.28.2"
+  }
+}
